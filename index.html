@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle SQL Practice Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* VOICE: a focused practice worksheet - terse, hands-on, encouraging
+   IDEA: an Oracle SQL worksheet: write a statement, run it, read the result grid, check it
+   PICTURE: the live editor + result grid is the page; checks light up green/red per rule
+   COLOUR and TYPE: white sheet, ink, Oracle red accent, pass green; IBM Plex Sans + JetBrains Mono
+   LAYOUT: topic chip strip under the header, one step card at a time, Learn / Practice step rows */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--panel:light-dark(#f6f5f3,#1b1c20);--ink:light-dark(#18181b,#ececee);--mute:light-dark(#62626b,#a0a0aa);--line:light-dark(#e3e1dd,#2c2d33);--red:light-dark(#c74634,#ff7a66);--redSoft:light-dark(#fbece9,#3a1f1b);--ok:light-dark(#137a3e,#53d48a);--okSoft:light-dark(#e6f4eb,#15301f);--amber:light-dark(#8a5a00,#f2c063);--amberSoft:light-dark(#fdf4df,#33280f);--code:light-dark(#fbfaf8,#17181c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance}
+code,pre,textarea{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(3vw,14px);border-bottom:3px solid var(--red)}
+.top h1{font-size:20px;font-weight:700}
+.top h1 span{color:var(--red)}
+.eng{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--amber);animation:pulse 1s infinite alternate}
+.dot.on{background:var(--ok);animation:none}.dot.err{background:var(--red);animation:none}
+@keyframes pulse{to{opacity:.3}}
+.tbtn{margin-inline-start:auto;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;min-height:40px;font-size:15px}
+.topics{display:flex;gap:6px;overflow-x:auto;padding:10px max(3vw,14px);border-bottom:1px solid var(--line);background:var(--panel);scrollbar-width:thin}
+.tp{flex:none;display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);background:var(--bg);padding:7px 12px 7px 8px;border-radius:999px;font-size:14px;white-space:nowrap;min-height:40px}
+.tp b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--panel);color:var(--mute)}
+.tp small{color:var(--mute);font-size:12px}
+.tp.act{border-color:var(--red);box-shadow:0 0 0 2px var(--redSoft)}
+.tp.act b{background:var(--red);color:#fff}
+.tp.full b{background:var(--ok);color:#fff}
+.mode{flex:none;display:flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;margin-right:6px}
+.mode button{border:0;background:var(--bg);padding:7px 14px;font-size:14px;font-weight:600;min-height:40px;white-space:nowrap}
+.mode button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="top">
+  <h1>Oracle SQL <span>Practice Lab</span></h1>
+  <div class="eng"><i class="dot" id="dot"></i><span id="eng">Loading the SQL engine…</span></div>
+  <button class="tbtn" id="tblBtn" aria-expanded="false">All tables</button>
+</header>
+<nav class="topics" id="rail" aria-label="Topics"></nav>
+<main id="main"></main>
+
+<style>
+main{padding:18px max(3vw,14px) 60px;max-width:1100px;margin:0 auto}
+.covers{font-size:14px;color:var(--mute);margin:-4px 0 6px}
+.thead{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin-bottom:10px}
+.thead h2{font-size:clamp(22px,3vw,30px);font-weight:700}
+.score{font-size:14px;color:var(--mute)}
+.steps{display:grid;gap:6px;margin:10px 0 16px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp>span{font-size:13px;font-weight:600;color:var(--mute);width:70px}
+.grp button{min-width:34px;height:34px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);font-size:13px;font-weight:600;color:var(--mute);padding:0 6px}
+.grp.learn button{border-style:dashed}
+.grp button.info{border-style:dashed;padding:0 10px}
+.keep{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;background:var(--amberSoft);border-left:4px solid var(--amber);border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:15px}
+.say.stmt{border-left:4px solid var(--line);padding-left:12px;font-style:italic}
+.grp button.done{background:var(--okSoft);border-color:var(--ok);color:var(--ok);border-style:solid}
+.grp button.cur{border-color:var(--red);color:var(--red);box-shadow:0 0 0 2px var(--redSoft)}
+.tused{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--mute);margin:0 0 10px}
+.tchip{border:1.5px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 10px;font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--ink);min-height:32px}
+.tchip[aria-expanded=true]{border-color:var(--red)}
+.tview{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:var(--panel)}
+.tview h4{margin:0 0 6px;font-size:14px;font-family:"JetBrains Mono",monospace}
+.tcols{display:flex;flex-wrap:wrap;gap:4px 14px;font-family:"JetBrains Mono",monospace;font-size:12.5px;margin-bottom:8px}
+.tcols i{color:var(--mute);font-style:normal}
+.card{border:1.5px solid var(--line);border-radius:12px;padding:18px clamp(14px,2.4vw,24px);background:var(--bg)}
+.kind{font-size:13px;font-weight:600;color:var(--red);margin-bottom:4px}
+.lvl{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;margin-left:8px;vertical-align:2px;background:var(--panel);color:var(--mute)}
+.lvl.Tricky{background:var(--redSoft);color:var(--red)}
+.card h3{font-size:22px;font-weight:600;margin-bottom:6px}
+.say{margin:0 0 12px;font-size:17px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:-4px 0 12px}
+.meta code{color:var(--ink);font-size:13px}
+.ed{width:100%;min-height:150px;resize:vertical;border:1.5px solid var(--line);border-radius:10px;background:var(--code);color:var(--ink);padding:12px 14px;font-size:14.5px;line-height:1.55;tab-size:2}
+.ed:focus{border-color:var(--red);outline:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.b{border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 16px;min-height:44px;font-size:15px;font-weight:500}
+.b.pri{background:var(--red);border-color:var(--red);color:#fff}
+.b.go{background:var(--ok);border-color:var(--ok);color:#fff}
+.b:disabled{opacity:.5;cursor:not-allowed}
+.kbd{font-size:13px;color:var(--mute)}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+.try,.trap{border-radius:8px;padding:10px 14px;margin-top:10px;font-size:15px}
+.try{background:var(--panel)}
+.trap{background:var(--redSoft);border-left:4px solid var(--red)}
+.try b,.trap b{font-weight:600}
+</style>
+
+<style>
+.out{margin-top:10px;display:grid;gap:10px}
+.grid{overflow:auto;max-height:360px;border:1px solid var(--line);border-radius:8px}
+.grid table{border-collapse:collapse;width:max-content;min-width:100%;font-size:14px}
+.grid th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:600;padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap;font-family:"JetBrains Mono",monospace;font-size:13px}
+.grid td{padding:6px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.grid td.n{text-align:right;font-variant-numeric:tabular-nums}
+.grid td.nul{color:var(--mute);font-style:italic}
+.cnt{font-size:13px;color:var(--mute);margin-top:4px}
+.msg{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--ok)}
+.err{background:var(--redSoft);border-left:4px solid var(--red);border-radius:8px;padding:10px 14px}
+.err b{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--red);font-weight:600}
+.err small{display:block;color:var(--mute);margin-top:4px;font-size:13px}
+.note{background:var(--amberSoft);border-left:4px solid var(--amber);border-radius:8px;padding:8px 14px;font-size:14px}
+.checks{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.checks li{display:grid;grid-template-columns:24px 1fr;gap:6px;font-size:15px}
+.checks li i{font-style:normal;font-weight:700}
+.checks li.ok i{color:var(--ok)}.checks li.no i{color:var(--red)}
+.checks li small{grid-column:2;color:var(--mute);font-size:14px}
+.win{background:var(--okSoft);border:1.5px solid var(--ok);border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.win b{color:var(--ok)}
+.why{border:1.5px solid var(--amber);background:var(--amberSoft);border-radius:10px;padding:12px 16px;margin:10px 0}
+.why.ok{border-color:var(--ok);background:var(--okSoft)}
+.why h4{margin:0 0 6px;font-size:15px}
+.why ol{margin:0;padding-left:22px;display:grid;gap:10px}
+.why li b{font-size:15px}
+.why p{margin:3px 0 0;font-size:14.5px}
+.why code,.nudge b{font-size:13.5px}
+.why-b{border-color:var(--amber)!important}
+.nudge{font-size:14px;color:var(--mute);margin:8px 0}
+.grid.mini{margin-top:6px;max-height:none}
+.grid.mini th,.grid.mini td{font-size:13px;padding:4px 8px}
+.expd{margin:10px 0;font-size:14px}
+.expd summary{cursor:pointer;color:var(--mute);font-weight:600}
+.exact{border:1.5px solid var(--red);background:var(--bg);border-radius:10px;padding:12px 16px;margin:10px 0}
+.exact h4{margin:0 0 4px;font-size:15px;color:var(--red)}
+.exact .sub{margin:0 0 8px;font-size:13.5px;color:var(--mute)}
+.exact ol{margin:0;padding-left:22px;display:grid;gap:10px}
+.exact li b{font-size:14.5px}
+.dl{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:baseline;margin-top:4px}
+.dl span{font-size:12px;font-weight:600;color:var(--mute)}
+.dl code{white-space:pre-wrap;word-break:break-word;font-size:13.5px;background:var(--code);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+mark.del{background:var(--redSoft);color:var(--red);font-weight:700;outline:1.5px solid var(--red);border-radius:3px;padding:0 3px}
+mark.add{background:var(--okSoft);color:var(--ok);font-weight:600;border-radius:3px;padding:0 2px}
+.exact .sub mark{text-decoration:none}
+.ask{border:1.5px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0;background:var(--panel)}
+.ask h4{margin:0 0 8px;font-size:15px}
+.thread{display:grid;gap:8px;margin-bottom:8px}
+.msg-u{justify-self:end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:12px 12px 2px 12px;padding:7px 12px;font-size:14.5px;white-space:pre-wrap}
+.msg-a{max-width:95%;background:var(--bg);border:1px solid var(--line);border-radius:12px 12px 12px 2px;padding:8px 12px;font-size:14.5px}
+.msg-a.live,.msg-a.muted{color:var(--mute)}
+.msg-a pre{margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 12px;font-size:13.5px;min-height:34px}
+.chip:hover{border-color:var(--amber)}
+.askf{display:flex;gap:8px;align-items:flex-end}
+.askf textarea{flex:1;resize:vertical;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px 10px;font:inherit;font-size:14.5px;min-height:42px}
+.askf textarea:focus{border-color:var(--red);outline:none}
+.msg-a{line-height:1.55}
+.msg-a p{margin:0 0 6px}.msg-a p:last-child{margin-bottom:0}
+.msg-a ul,.msg-a ol{margin:4px 0 6px;padding-left:20px;display:grid;gap:3px}
+.msg-a h5{margin:6px 0 4px;font-size:14.5px}
+.msg-a b{color:var(--ink);background:var(--amberSoft);padding:0 3px;border-radius:3px}
+.msg-a code.sq{font-family:"JetBrains Mono",monospace;font-size:13px;background:var(--code);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.ora{font-family:"JetBrains Mono",monospace;font-size:12.5px;font-weight:600;color:var(--red);background:var(--redSoft);border-radius:4px;padding:1px 5px;white-space:nowrap}
+.codeb{position:relative;margin:6px 0}
+.codeb pre{margin:0;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.codeb .usecode{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:var(--bg);border-radius:6px;font-size:12px;padding:3px 8px;color:var(--mute)}
+.codeb .usecode:hover{color:var(--ink);border-color:var(--ink)}
+.k{color:light-dark(#1d4ed8,#7aa7ff);font-weight:600}.s{color:light-dark(#137a3e,#6fdc9a)}.n{color:light-dark(#b45309,#f2c063)}
+.c{color:var(--mute);font-style:italic}.f{color:light-dark(#7e22ce,#d4a6ff)}.q{color:light-dark(#0e7490,#67d8ef)}
+.hint{background:var(--panel);border-radius:8px;padding:10px 14px;font-size:15px}
+.ans{background:var(--code);border:1px dashed var(--line);border-radius:8px;padding:12px 14px;font-size:14px;overflow-x:auto;margin:0}
+.drawer{position:fixed;inset:0 0 0 auto;width:min(420px,100%);background:var(--bg);border-left:1.5px solid var(--line);box-shadow:-12px 0 30px rgba(0,0,0,.12);z-index:20;padding:16px;overflow:auto;transform:translateX(100%);transition:transform .2s}
+.drawer.open{transform:none}
+.drawer h3{font-size:18px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.tb{border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.tb button{width:100%;text-align:left;border:0;background:var(--panel);padding:9px 12px;border-radius:8px;font-weight:600;font-family:"JetBrains Mono",monospace;font-size:14px;display:flex;justify-content:space-between}
+.tb button span{font-family:"IBM Plex Sans";font-weight:400;color:var(--mute);font-size:13px}
+.tb ul{margin:0;padding:6px 12px 10px 28px;font-size:13.5px;font-family:"JetBrains Mono",monospace}
+.tb ul i{color:var(--mute);font-style:normal}
+.ld{padding:40px 0;color:var(--mute)}
+</style>
+<aside class="drawer" id="drawer" aria-label="Tables in the sandbox">
+  <h3>Your practice tables <button class="b" id="tblClose">Close</button></h3>
+  <p class="kbd">Same data as your hands-on script. Click a table to preview its first rows in the editor.</p>
+  <div id="tbls">Loading…</div>
+</aside>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
