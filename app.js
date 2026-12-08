@@ -99,7 +99,7 @@ function renderStep() {
       <h3>${esc(isActs() && /^\d/.test(st.title) ? 'Question ' + st.title : st.title)}</h3>
       ${st.prompt ? `<p class="say ${isActs() ? 'stmt' : ''}">${md(st.prompt)}</p>` : ''}
       ${st.say ? `<p class="say">${md(st.say)}</p>` : ''}
-      ${isQ && st.cols ? `<div class="meta"><span>Show these columns: <code>${esc(st.cols)}</code></span></div>` : ''}
+      ${isQ && st.cols ? `<div class="meta" id="colsBox"><button class="reveal" id="colsBtn" type="button">Decide the columns yourself first · click to check ▸</button></div>` : ''}
       ${st.note ? `<div class="note">${md(st.note)}</div>` : ''}
       ${tablesUsed(st)}
       ${st.loader ? `<div class="bar"><button class="b pri" id="loadSchema" ${db ? '' : 'disabled'}>Load sample schema</button><button class="b" id="viewSchema">See its SQL</button></div><div id="schemaOut"></div>` : ''}
@@ -125,6 +125,7 @@ function renderStep() {
     };
     $('#viewSchema').onclick = () => { $('#schemaOut').innerHTML = `<pre class="ans"><code>${esc(st.loader)}</code></pre>`; };
   }
+  if ($('#colsBtn')) $('#colsBtn').onclick = () => { $('#colsBox').innerHTML = `<span>Expected columns: <code>${esc(st.cols)}</code> <i>(names don't matter unless the question gives one)</i></span>`; };
   if (type === 'brief') return;
 
   const ed = $('#ed');
