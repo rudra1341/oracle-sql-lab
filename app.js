@@ -89,7 +89,7 @@ function renderStep() {
         ${isQ ? `<button class="b pri" id="chk" ${db ? '' : 'disabled'}>Run and check ✓</button><button class="b why-b" id="why" ${db ? '' : 'disabled'}>What's wrong? 🔍</button>${st.hints ? '<button class="b" id="hint">Hint</button>' : ''}<button class="b" id="ans">Show answer</button>`
           : type === 'free' ? `<button class="b why-b" id="why" ${db ? '' : 'disabled'}>What's wrong? 🔍</button><button class="b" id="ans">Show sample answer</button><button class="b" id="useAns">Copy sample into editor</button>`
           : `<button class="b why-b" id="why" ${db ? '' : 'disabled'}>What's wrong? 🔍</button><button class="b" id="reset">Reset code</button>`}
-        <span class="kbd">Ctrl + Enter runs it</span>
+        <span class="kbd">Ctrl + Enter runs · Ctrl + / comments lines</span>
       </div>`;
   $('#main').innerHTML = `${head}
     <div class="steps" id="dots">${dots}</div>
@@ -135,6 +135,7 @@ function renderStep() {
   ed.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); isQ && e.shiftKey ? doCheck() : doRun(); }
     if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); ed.setRangeText('  ', ed.selectionStart, ed.selectionEnd, 'end'); }
+    if ((e.ctrlKey || e.metaKey) && (e.key === '/' || e.code === 'Slash')) { e.preventDefault(); if (!ed.readOnly) toggleComment(ed); }
   });
   $('#run').onclick = doRun;
   $('#why').onclick = doWhy;
@@ -240,6 +241,22 @@ const checklist = r => `<ul class="checks">${r.checks.map(c => `<li class="${c.o
 async function hookAsk(out, id, st, sql, run, res, exp, findings) {
   const schema = await getSchema(db);
   wireAsk(out, id, () => buildContext({ st, sql, run, res, exp, findings, schema }), () => db);
+}
+// Ctrl + / : comment or uncomment the selected lines with --, like SQL Developer
+function toggleComment(ta) {
+  const v = ta.value, s0 = ta.selectionStart;
+  let s1 = ta.selectionEnd;
+  if (s1 > s0 && v[s1 - 1] === '\n') s1--;                   // a selection ending at a line start leaves that line alone
+  const from = v.lastIndexOf('\n', s0 - 1) + 1;
+  const nl = v.indexOf('\n', s1), to = nl < 0 ? v.length : nl;
+  const lines = v.slice(from, to).split('\n');
+  const used = lines.filter(l => l.trim());
+  const off = used.length && used.every(l => /^\s*--/.test(l));
+  const indent = Math.min(...used.map(l => l.match(/^\s*/)[0].length), Infinity);
+  const out = lines.map(l => !l.trim() ? l : off ? l.replace(/^(\s*)-- ?/, '$1') : l.slice(0, indent === Infinity ? 0 : indent) + '-- ' + l.slice(indent === Infinity ? 0 : indent)).join('\n');
+  ta.focus(); ta.setSelectionRange(from, to);
+  if (!document.execCommand || !document.execCommand('insertText', false, out)) { ta.setRangeText(out, from, to, 'end'); ta.dispatchEvent(new Event('input')); }
+  ta.setSelectionRange(from, from + out.length);
 }
 // "What's wrong?": explains the error or the wrong result in plain words
 async function doWhy() {
