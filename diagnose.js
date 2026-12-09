@@ -1,6 +1,6 @@
 // "What's wrong?" — explains an error or a wrong result in plain words, using the user's SQL,
 // the tables in the database and (for practice questions) the expected result.
-import { norm, display, NOT_ORACLE, ORA_FUNCS } from './ora.js';
+import { norm, display, NOT_ORACLE, ORA_FUNCS, runScript, lastResult } from './ora.js';
 
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>').replace(/\n/g, '<br>');
@@ -510,4 +510,83 @@ export function exactDiff(userSql, answers) {
   uc.forEach((u, i) => { if (!used.has(i)) rows.push(`<li><b>Remove ${esc(u.name || 'this part')}</b><div class="dl"><span>Yours</span><code>${joinToks([u.name, ...u.toks].filter(Boolean), [u.name, ...u.toks].filter(Boolean).map(() => false), 'del')}</code></div></li>`); });
   if (!rows.length) return `<div class="exact"><h4>Exactly what to change</h4><p>Your query matches the model answer word for word (ignoring capitals of keywords and table prefixes). Check spaces inside text values.</p></div>`;
   return `<div class="exact"><h4>Exactly what to change</h4><p class="sub">Part by part against the model answer. <mark class="del">Red</mark> = change or remove in yours, <mark class="add">green</mark> = what the model has there. (Another way of writing it is fine if it gives the same rows.)</p><ol>${rows.join('')}</ol></div>`;
+}
+
+// ---------- step-by-step: run the query one stage at a time, in the order Oracle processes it ----------
+const unmask = (t, lits) => t.replace(/(['"])#(\d+)\1/g, (_, q, i) => q + lits[+i].split(q).join(q + q) + q);
+function clausePos(t) {   // top-level clauses with their positions
+  const f = U(flat(t)), out = []; const re = /\b(SELECT|FROM|WHERE|GROUP\s+BY|HAVING|ORDER\s+BY|UNION|MINUS|INTERSECT)\b/g; let m;
+  while ((m = re.exec(f))) out.push({ k: m[1].replace(/\s+/, ' '), s: m.index, e: m.index + m[0].length });
+  return out.map((p, i) => ({ ...p, end: i + 1 < out.length ? out[i + 1].s : t.length }));
+}
+const ONE = s => s.replace(/\s+/g, ' ').trim();
+export async function traceSelect(db, sql) {
+  const { t: raw, lits } = scan(sql);
+  const t = raw.replace(/;\s*$/, '').trim();
+  if (!/^SELECT\b/i.test(t) || /;/.test(t)) return null;
+  const cp = clausePos(t);
+  if (cp.some(p => /UNION|MINUS|INTERSECT/.test(p.k))) return null;
+  const get = k => { const p = cp.find(x => x.k === k); return p ? t.slice(p.e, p.end).trim() : null; };
+  const part = { SELECT: get('SELECT'), FROM: get('FROM'), WHERE: get('WHERE'), 'GROUP BY': get('GROUP BY'), HAVING: get('HAVING'), 'ORDER BY': get('ORDER BY') };
+  if (!part.FROM) return null;
+  const U_ = s => unmask(s, lits);
+  const go = async q => { const r = await runScript(db, q); if (r.error) return { error: r.error.ora }; const res = lastResult(r); return { rows: res ? res.rows.length : 0, res }; };
+  const steps = [];
+  // subqueries: innermost first, placed before the clause that holds them
+  const subs = []; let d = 0; const stack = [];
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '(') { stack.push({ i, sel: /^\(\s*SELECT\b/i.test(t.slice(i, i + 12)) }); d++; }
+    else if (t[i] === ')' && stack.length) { const o = stack.pop(); d--; if (o.sel) subs.push({ s: o.i, e: i, depth: stack.length, text: t.slice(o.i + 1, i).trim() }); }
+  }
+  subs.sort((a, b) => b.depth - a.depth || a.s - b.s);
+  const fail = (step) => { steps.push(step); return steps; };
+  const whereIn = s => (cp.filter(p => p.s < s.s).pop() || { k: 'SELECT' }).k;
+  const subStep = async s => {
+    const r = await go(U_(s.text));
+    const st = { kind: 'sub', clause: whereIn(s), sql: ONE(U_(s.text)) };
+    if (r.error) { if (/ORA-00904/.test(r.error)) return { ...st, correlated: true }; return { ...st, error: r.error }; }
+    return { ...st, rows: r.rows, values: r.res ? r.res.rows.slice(0, 5).map(x => x.map(display).join(' | ')) : [] };
+  };
+  // 0. parse: Oracle checks grammar, then names, for the whole statement before any row is read
+  const full = await go(U_(t));
+  const GRAMMAR = /ORA-(00933|00936|00923|00905|00907|00924|01756|00911|00920|00909|00938|00917|00921|00906|25156|01719)/;
+  steps.push({ kind: 'parse', error: full.error || null, stage: full.error ? (GRAMMAR.test(full.error) ? 'grammar' : /ORA-(00942|00904|00918|00937|00979|00934|00935|30483|01468|01416)/.test(full.error) ? 'names' : 'run') : null });
+  const distinct = /^DISTINCT\b/i.test(part.SELECT || '');
+  const order = ['FROM', 'WHERE', 'GROUP BY', 'HAVING', 'SELECT', 'DISTINCT', 'ORDER BY'];
+  const done = new Set();
+  for (const k of order) {
+    if (k === 'DISTINCT' ? !distinct : k !== 'FROM' && k !== 'SELECT' && !part[k]) continue;
+    for (const s of subs.filter(x => !done.has(x) && whereIn(x) === k)) {
+      done.add(s); const st = await subStep(s); steps.push(st); if (st.error) return steps;
+    }
+    const from = `FROM ${U_(part.FROM)}`, where = part.WHERE ? ` WHERE ${U_(part.WHERE)}` : '', gb = part['GROUP BY'] ? ` GROUP BY ${U_(part['GROUP BY'])}` : '', hv = part.HAVING ? ` HAVING ${U_(part.HAVING)}` : '';
+    let q, what;
+    if (k === 'FROM') { q = `SELECT COUNT(*) ${from}`; what = 'rows'; }
+    else if (k === 'WHERE') { q = `SELECT COUNT(*) ${from}${where}`; what = 'rows'; }
+    else if (k === 'GROUP BY') { q = `SELECT COUNT(*) FROM (SELECT 1 ${from}${where}${gb})`; what = 'groups'; }
+    else if (k === 'HAVING') { q = `SELECT COUNT(*) FROM (SELECT 1 ${from}${where}${gb}${hv})`; what = 'groups'; }
+    else if (k === 'SELECT') { q = `SELECT ${U_(distinct ? part.SELECT.replace(/^DISTINCT\s+/i, '') : part.SELECT)} ${from}${where}${gb}${hv}`; what = 'result'; }
+    else if (k === 'DISTINCT') { q = `SELECT ${U_(part.SELECT)} ${from}${where}${gb}${hv}`; what = 'result'; }
+    else { q = U_(t); what = 'result'; }
+    const r = await go(q);
+    const text = k === 'SELECT' ? `SELECT ${U_(distinct ? part.SELECT.replace(/^DISTINCT\s+/i, '') : part.SELECT)}` : k === 'DISTINCT' ? 'DISTINCT' : `${k} ${U_(part[k])}`;
+    if (r.error) return fail({ kind: 'clause', clause: k, text: ONE(text), error: r.error });
+    const n = what === 'result' ? r.rows : Number((r.res.rows[0] || [0])[0]);
+    steps.push({ kind: 'clause', clause: k, text: ONE(text), what, n, cols: what === 'result' ? r.res.columns : null,
+      sample: what === 'result' ? r.res.rows.slice(0, 3).map(x => x.map(display).join(' | ')) : null });
+  }
+  return steps;
+}
+const DOES = { FROM: 'reads the table(s) and joins them', WHERE: 'keeps only the rows that pass (ROWNUM is numbered here, as rows pass)', 'GROUP BY': 'puts the rows into groups', HAVING: 'keeps only the groups that pass', SELECT: 'works out the columns and expressions for each row', DISTINCT: 'removes duplicate rows', 'ORDER BY': 'sorts the final rows' };
+export function traceText(steps) {
+  if (!steps) return '';
+  return steps.map((s, i) => {
+    const n = `Step ${i}`;
+    if (s.kind === 'parse') return `${n}. Parse (Oracle checks the grammar, then the table/column names, of the whole statement before reading any row): ${!s.error ? 'OK' : s.stage === 'run' ? `OK. The error ${s.error} comes later, while the rows are being processed, at the step marked FAILS below.` : `FAILS at the ${s.stage === 'grammar' ? 'grammar check' : 'names check'} with ${s.error}. Nothing runs. The steps below were run one by one by the lab only to show which clause holds the problem.`}`;
+    if (s.kind === 'sub') return s.correlated ? `${n}. Subquery inside ${s.clause} (${s.sql}): uses a column of the outer query, so Oracle runs it once for every outer row.`
+      : s.error ? `${n}. Subquery inside ${s.clause} (${s.sql}): FAILS with ${s.error}`
+      : `${n}. Subquery inside ${s.clause} runs first (${s.sql}): gives ${s.rows} row(s)${s.values.length ? ': ' + s.values.join('; ') + (s.rows > s.values.length ? '; …' : '') : ''}`;
+    if (s.error) return `${n}. ${s.text}: FAILS with ${s.error}`;
+    return `${n}. ${s.text}: ${DOES[s.clause]} → ${s.n} ${s.what === 'result' ? 'row(s), columns ' + s.cols.join(', ') + (s.sample.length ? '; first: ' + s.sample.join('; ') : '') : s.what}`;
+  }).join('\n');
 }

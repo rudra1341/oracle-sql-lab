@@ -1,5 +1,6 @@
 // "Ask about this": follow-up questions inside the What's wrong? panel, answered by Claude with the step's context.
 import { runScript, lastResult, display } from './ora.js';
+import { traceSelect, traceText } from './diagnose.js';
 
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // ---------- formatting Claude's answer (always plain text in, escaped before any markup is added) ----------
@@ -85,10 +86,13 @@ export function wireAsk(root, id, ctx, getDb) {
     const sample = await getSample();
     if (!sample) { thread.insertAdjacentHTML('beforeend', '<div class="msg-a muted">Asking Claude isn\'t available in this view.</div>'); return; }
     const msgs = threads.get(id) || [];
-    const ask = [...msgs.map((m, i) => i === 0 && m.role === 'user' ? { role: 'user', content: `${ctx()}\nStudent asks: ${m.content}` } : m),
-      { role: 'user', content: msgs.length ? q : `${ctx()}\nStudent asks: ${q}` }];
-    thread.insertAdjacentHTML('beforeend', bubble('user', q) + '<div class="msg-a live">Thinking…</div>');
+    thread.insertAdjacentHTML('beforeend', bubble('user', q) + '<div class="msg-a live">Running your query step by step…</div>');
     const live = thread.lastElementChild; ta.value = ''; btn.disabled = true; ctl = new AbortController();
+    const c = await ctx();
+    live.textContent = 'Thinking…';
+    const ask = [...msgs.map((m, i) => i === 0 && m.role === 'user' ? { role: 'user', content: `${c}\nStudent asks: ${m.content}` } : m),
+      { role: 'user', content: msgs.length ? q : `${c}\nStudent asks: ${q}` }];
+
     try {
       const r = await sample(ask, {
         cache: false, model: 'claude-haiku-5-5', modelTier: 'quick', signal: ctl.signal,
@@ -128,7 +132,7 @@ export function wireAsk(root, id, ctx, getDb) {
 }
 
 // The tutor's instructions plus everything about this step
-export function buildContext({ st, sql, run, res, exp, findings, schema }) {
+export function buildContext({ st, sql, run, res, exp, findings, schema, trace }) {
   const tbls = new Set();
   for (const m of `${sql} ${st.answer || st.sample || st.code || ''}`.matchAll(/\b(?:FROM|JOIN|INTO|UPDATE)\s+(\w+)/gi)) tbls.add(m[1].toLowerCase());
   (st.tables || []).forEach(t => tbls.add(t.toLowerCase()));
@@ -145,7 +149,8 @@ Rules:
 - Don't paste the model answer or the whole corrected query unless the student asks for the answer or the fixed query. Point to the exact word or clause instead.
 - For a "what if", run it first with the run_sql tool and say what Oracle returned.
 - Reply in the language the student writes in.
-- Format: start with a one-line direct answer, then short paragraphs or "- " bullets. Put SQL in \`\`\`sql blocks. Wrap column names, keywords and small bits of code in single backticks. Bold (**…**) only the one key fix. No tables, no long headings.
+- ALWAYS explain by walking through the query in the order Oracle 11g processes it, using the "Oracle execution trace" below (the lab really ran each stage on the data). Order: Step 0 Parse (grammar check, then names check, of the whole statement; if it fails nothing runs) → FROM / JOINs → WHERE (a subquery that doesn't use the outer query is computed first, once; a correlated one runs for every outer row; ROWNUM is numbered here) → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY. Skip clauses the query doesn't have. Do this even when the query is correct and the student only asks for an explanation.
+- Format: a numbered list, one line per step: the clause in single backticks, what it does in plain words, then what it gives (row count / values) and ✅, or ❌ with the exact ORA error at the step where it breaks. A subquery gets its own step just before the clause that uses it. After the steps, one line: **Fix:** … (if something is wrong) or **Result:** … (if it is right). Then answer anything else the student asked in 1–3 short lines. Put any SQL in \`\`\`sql blocks; wrap column names and keywords in single backticks.
 
 Lab step: ${task}
 ${st.cols ? 'Columns the question wants: ' + st.cols + '\n' : ''}Tables:
@@ -153,5 +158,6 @@ ${tableText || '(none found)'}
 Student's current query:
 ${sql || '(empty)'}
 What Oracle returned: ${run && run.error ? run.error.ora : res ? rows(res) : 'not run yet'}
+${trace ? 'Oracle execution trace (each stage run by the lab):\n' + trace + '\n' : 'Oracle execution trace: not available for this kind of statement; explain its steps in order anyway.\n'}
 ${exp ? 'Expected result: ' + rows(exp) + '\n' : ''}${findings && findings.length ? 'What the lab\'s checker noticed:\n' + findings.map(f => '- ' + f.title + ': ' + f.text).join('\n') + '\n' : ''}${st.answer ? 'Model answer (hidden from the student unless they ask for it):\n' + st.answer + '\n' : st.sample ? 'Sample answer (hidden unless asked):\n' + st.sample + '\n' : ''}`;
 }

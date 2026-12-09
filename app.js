@@ -1,5 +1,5 @@
 import { runScript, display, lastResult } from './ora.js';
-import { diagnose, renderFindings, renderExpected, exactDiff, getSchema } from './diagnose.js';
+import { diagnose, renderFindings, renderExpected, exactDiff, getSchema, traceSelect, traceText } from './diagnose.js';
 import { askBox, wireAsk, buildContext } from './ask.js';
 import { check } from './check.js';
 import { ROADMAP, TOPICS } from './lessons.js';
@@ -240,7 +240,11 @@ async function doCheck() {
 const checklist = r => `<ul class="checks">${r.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}"><i>${c.ok ? '✓' : '✗'}</i><span>${esc(c.label)}</span>${c.ok || !c.fix ? '' : `<small>${esc(c.fix)}</small>`}</li>`).join('')}</ul>`;
 async function hookAsk(out, id, st, sql, run, res, exp, findings) {
   const schema = await getSchema(db);
-  wireAsk(out, id, () => buildContext({ st, sql, run, res, exp, findings, schema }), () => db);
+  let trace;   // worked out once, on the first question
+  wireAsk(out, id, async () => {
+    if (trace === undefined) { try { trace = traceText(await traceSelect(db, sql)); } catch (_) { trace = ''; } }
+    return buildContext({ st, sql, run, res, exp, findings, schema, trace });
+  }, () => db);
 }
 // Ctrl + / : comment or uncomment the selected lines with --, like SQL Developer
 function toggleComment(ta) {
