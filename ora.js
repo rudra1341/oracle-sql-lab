@@ -361,6 +361,9 @@ export function rewrite(sql, notes = []) {
     if (a.length !== 2) throw new OraError('ORA-00909: invalid number of arguments');
     return { text: `COALESCE(${a[0]}, ${a[1]})` };
   });
+  // Oracle: GREATEST / LEAST give NULL if any argument is NULL
+  for (const fn of ['GREATEST', 'LEAST']) t = replaceCalls(t, fn, a => ({ text: `(CASE WHEN ${a.map(x => `(${x}) IS NULL`).join(' OR ')} THEN NULL ELSE ${fn}\u0004(${a.join(', ')}) END)` }));
+  t = t.replace(/\u0004\(/g, '(');
   t = replaceCalls(t, 'NVL2', a => {
     if (a.length !== 3) throw new OraError('ORA-00909: invalid number of arguments');
     return { text: `(CASE WHEN (${a[0]}) IS NOT NULL THEN (${a[1]}) ELSE (${a[2]}) END)` };
