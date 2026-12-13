@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python Practice Lab</title>
+<meta name="claude:search" content="A hands-on Python 3 practice lab that runs real Python in the browser. Each topic gives a short syntax line and a runnable example, then coding tasks you write, run and check automatically against test cases. Covers basics, data structures, strings, functions, exceptions, files, CSV and pandas/Parquet. Works like a coding worksheet or an online judge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* VOICE: a focused practice worksheet - terse, hands-on, encouraging
+   IDEA: a Python worksheet: write code, run it, read the output, check it against tests
+   COLOUR and TYPE: white sheet, ink, Python blue accent, Python yellow highlight, pass green; IBM Plex Sans + JetBrains Mono
+   LAYOUT: topic chip strip under the header, one step card at a time, Learn / Practice step rows */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--panel:light-dark(#f4f6f9,#1a1e24);--ink:light-dark(#16191d,#eceef1);--mute:light-dark(#5d6570,#a2a9b3);--line:light-dark(#dfe3e8,#2b3038);--acc:light-dark(#2f6da3,#7db3e8);--accSoft:light-dark(#e3eef8,#1c2b3b);--yel:light-dark(#c99a06,#ffd43b);--yelSoft:light-dark(#fff6d6,#2e2814);--ok:light-dark(#1a7f37,#56d37c);--okSoft:light-dark(#e6f4ea,#173222);--bad:light-dark(#c62828,#ff7b72);--badSoft:light-dark(#fdecea,#3a1d1d);--code:light-dark(#f7f8fa,#0d1014)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance}
+code,pre,textarea{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(3vw,14px);border-bottom:3px solid var(--acc)}
+.top h1{font-size:20px;font-weight:700}
+.top h1 span{color:var(--acc)}
+.eng{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--yel);animation:pulse 1s infinite alternate}
+.dot.on{background:var(--ok);animation:none}.dot.err{background:var(--bad);animation:none}
+@keyframes pulse{to{opacity:.3}}
+.prog{margin-inline-start:auto;font-size:14px;color:var(--mute)}
+.prog b{color:var(--ink)}
+.topics{display:flex;gap:6px;overflow-x:auto;padding:10px max(3vw,14px);border-bottom:1px solid var(--line);background:var(--panel);scrollbar-width:thin}
+.tp{flex:none;display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);background:var(--bg);padding:7px 12px 7px 8px;border-radius:999px;font-size:14px;white-space:nowrap;min-height:40px}
+.tp b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--panel);color:var(--mute)}
+.tp small{color:var(--mute);font-size:12px}
+.tp.act{border-color:var(--acc);box-shadow:0 0 0 2px var(--accSoft)}
+.tp.act b{background:var(--acc);color:#fff}
+.tp.full b{background:var(--ok);color:#fff}
+</style>
+<header class="top">
+  <h1>Python <span>Practice Lab</span></h1>
+  <div class="eng"><i class="dot" id="dot"></i><span id="eng">Loading Python…</span></div>
+  <div class="prog" id="prog"></div>
+</header>
+<nav class="topics" id="rail" aria-label="Topics"></nav>
+<main id="main"><p class="ld">Loading the lessons…</p></main>
+
+<style>
+main{padding:18px max(3vw,14px) 60px;max-width:1100px;margin:0 auto}
+.ld{padding:40px 0;color:var(--mute)}
+.thead{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin-bottom:4px}
+.thead h2{font-size:clamp(22px,3vw,30px);font-weight:700}
+.score{font-size:14px;color:var(--mute)}
+.covers{font-size:14px;color:var(--mute);margin:0 0 6px}
+.steps{display:grid;gap:6px;margin:10px 0 16px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp>span{font-size:13px;font-weight:600;color:var(--mute);width:70px}
+.grp button{min-width:34px;height:34px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);font-size:13px;font-weight:600;color:var(--mute);padding:0 6px}
+.grp.learn button{border-style:dashed}
+.grp button.done{background:var(--okSoft);border-color:var(--ok);color:var(--ok);border-style:solid}
+.grp button.cur{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 2px var(--accSoft)}
+.card{border:1.5px solid var(--line);border-radius:12px;padding:18px clamp(14px,2.4vw,24px);background:var(--bg)}
+.kind{font-size:13px;font-weight:600;color:var(--acc);margin-bottom:4px}
+.lvl{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;margin-left:8px;vertical-align:2px;background:var(--panel);color:var(--mute)}
+.lvl.Tricky{background:var(--badSoft);color:var(--bad)}
+.card h3{font-size:22px;font-weight:600;margin-bottom:6px}
+.say{margin:0 0 12px;font-size:17px}
+.say code,.task code,.meta code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:.88em}
+.task{margin:0 0 10px;font-size:17px}
+.meta{display:grid;gap:6px;font-size:15px;color:var(--mute);margin:0 0 12px}
+.meta b{color:var(--ink);font-weight:600}
+.files{display:grid;gap:6px;margin:0 0 12px}
+.files details{border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.files summary{cursor:pointer;padding:8px 12px;font-family:"JetBrains Mono",monospace;font-size:14px;min-height:40px;display:flex;align-items:center;gap:8px}
+.files summary span{font-family:"IBM Plex Sans";color:var(--mute);font-size:13px}
+.files pre{margin:0;padding:8px 12px 12px;font-size:13px;overflow-x:auto}
+.ed{width:100%;min-height:170px;resize:vertical;border:1.5px solid var(--line);border-radius:10px;background:var(--code);color:var(--ink);padding:12px 14px;font-size:14.5px;line-height:1.55;tab-size:4;white-space:pre;overflow:auto}
+.ed:focus{border-color:var(--acc);outline:none}
+@media (max-width:640px){.ed,.stdin textarea{font-size:16px}.bar .b{flex:1 1 auto}}
+.stdin{display:grid;gap:4px;margin:8px 0 0;font-size:14px;color:var(--mute)}
+.stdin textarea{min-height:44px;resize:vertical;border:1.5px solid var(--line);border-radius:8px;background:var(--code);color:var(--ink);padding:8px 12px;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.b{border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 16px;min-height:44px;font-size:15px;font-weight:500}
+.b.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.b.go{background:var(--ok);border-color:var(--ok);color:#fff}
+.b.why{border-color:var(--yel)}
+.b:disabled{opacity:.5;cursor:not-allowed}
+.kbd{font-size:13px;color:var(--mute)}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+.try,.trap{border-radius:8px;padding:10px 14px;margin-top:10px;font-size:15px}
+.try{background:var(--panel)}
+.trap{background:var(--badSoft);border-left:4px solid var(--bad)}
+.try code,.trap code{font-size:.9em}
+</style>
+
+<style>
+.out{margin-top:10px;display:grid;gap:10px}
+.olbl{font-size:12px;font-weight:600;color:var(--mute);margin-bottom:-6px}
+.stdout{margin:0;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:14px;overflow:auto;max-height:340px;white-space:pre}
+.pyerr{margin:0;background:var(--badSoft);border-left:4px solid var(--bad);border-radius:8px;padding:10px 14px;font-size:13.5px;color:var(--bad);overflow-x:auto;white-space:pre}
+.msg{font-size:14px;color:var(--mute)}
+.note{background:var(--yelSoft);border-left:4px solid var(--yel);border-radius:8px;padding:8px 14px;font-size:14px}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.checks li{display:grid;grid-template-columns:24px 1fr;gap:6px;font-size:15px}
+.checks li i{font-style:normal;font-weight:700}
+.checks li.ok i{color:var(--ok)}.checks li.no i{color:var(--bad)}
+.checks li pre{grid-column:2;margin:2px 0 0;font-size:13px;background:var(--code);border:1px solid var(--line);border-radius:6px;padding:8px 10px;overflow-x:auto;white-space:pre-wrap}
+.win{background:var(--okSoft);border:1.5px solid var(--ok);border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.win b{color:var(--ok)}
+.whyb{border:1.5px solid var(--yel);background:var(--yelSoft);border-radius:10px;padding:12px 16px}
+.whyb h4{margin:0 0 6px;font-size:15px}
+.whyb ol{margin:0;padding-left:22px;display:grid;gap:8px}
+.whyb p{margin:2px 0 0;font-size:14.5px}
+.whyb code{font-size:13.5px;background:var(--bg);border-radius:4px;padding:0 4px}
+.hint{background:var(--panel);border-radius:8px;padding:10px 14px;font-size:15px}
+.ans{background:var(--code);border:1px dashed var(--line);border-radius:8px;padding:12px 14px;font-size:14px;overflow-x:auto;margin:0}
+.fileout details{border:1px solid var(--line);border-radius:8px}
+.fileout summary{cursor:pointer;padding:6px 12px;font-family:"JetBrains Mono",monospace;font-size:13.5px}
+.fileout pre{margin:0;padding:6px 12px 10px;font-size:13px;overflow-x:auto}
+</style>
+
+<style>
+.ask{border:1.5px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0;background:var(--panel)}
+.ask h4{margin:0 0 8px;font-size:15px}
+.thread{display:grid;gap:8px;margin-bottom:8px}
+.msg-u{justify-self:end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:12px 12px 2px 12px;padding:7px 12px;font-size:14.5px;white-space:pre-wrap}
+.msg-a{max-width:95%;background:var(--bg);border:1px solid var(--line);border-radius:12px 12px 12px 2px;padding:8px 12px;font-size:14.5px;line-height:1.55}
+.msg-a.live,.msg-a.muted{color:var(--mute)}
+.msg-a p{margin:0 0 6px}.msg-a p:last-child{margin-bottom:0}
+.msg-a ul,.msg-a ol{margin:4px 0 6px;padding-left:20px;display:grid;gap:3px}
+.msg-a h5{margin:6px 0 4px;font-size:14.5px}
+.msg-a b{color:var(--ink);background:var(--yelSoft);padding:0 3px;border-radius:3px}
+.msg-a code.sq{font-family:"JetBrains Mono",monospace;font-size:13px;background:var(--code);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 12px;font-size:13.5px;min-height:34px}
+.chip:hover{border-color:var(--acc)}
+.askf{display:flex;gap:8px;align-items:flex-end}
+.askf textarea{flex:1;resize:vertical;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px 10px;font:inherit;font-size:14.5px;min-height:42px}
+.askf textarea:focus{border-color:var(--acc);outline:none}
+.codeb{position:relative;margin:6px 0}
+.codeb pre{margin:0;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.codeb .usecode{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:var(--bg);border-radius:6px;font-size:12px;padding:3px 8px;color:var(--mute)}
+.k{color:var(--acc);font-weight:600}.s{color:light-dark(#2e7d32,#8bd48f)}.n{color:light-dark(#b15c00,#f0a45d)}.c{color:var(--mute);font-style:italic}.f{color:light-dark(#7b3fa3,#c9a0f0)}
+.diff{font-family:"JetBrains Mono",monospace;font-size:13.5px;border:1px solid var(--line);border-radius:8px;overflow-x:auto;background:var(--code);margin-top:6px}
+.diff div{white-space:pre;padding:1px 10px}
+.diff span{display:inline-block;width:16px;color:var(--mute)}
+.d-add{background:var(--okSoft)}.d-add span{color:var(--ok)}
+.d-del{background:var(--badSoft);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--bad) 50%,transparent)}.d-del span{color:var(--bad)}
+.example{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:14px;margin:0 0 12px;overflow-x:auto}
+.syn{font-family:"JetBrains Mono",monospace;font-size:14px;background:var(--accSoft);border-radius:6px;padding:6px 10px;display:inline-block;margin:0 0 10px;white-space:pre-wrap}
+</style>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
