@@ -303,6 +303,16 @@ document.addEventListener('click', e => { if (e.target.id === 'win') go(curStep(
 
 // ---------- tables drawer ----------
 const drawer = $('#drawer');
+// Reset progress: first click arms it, second click (within 4 s) clears every tick, saved draft and attempt count
+{ const rb = $('#resetAll'); let armed = null;
+  rb.onclick = () => {
+    if (!armed) { rb.classList.add('arm'); rb.textContent = 'Click again to reset all'; armed = setTimeout(() => { armed = null; rb.classList.remove('arm'); rb.textContent = 'Reset progress'; }, 4000); return; }
+    clearTimeout(armed); armed = null;
+    S.solved = {}; S.drafts = {}; S.tries = {}; S.pos = {}; S.apos = {}; S.step = 0; S.astep = 0; save();
+    lastRuns.clear(); renderRail(); renderStep();
+    rb.classList.remove('arm'); rb.textContent = 'Progress reset ✓'; setTimeout(() => { rb.textContent = 'Reset progress'; }, 2500);
+  };
+}
 $('#tblBtn').onclick = () => { drawer.classList.add('open'); $('#tblBtn').setAttribute('aria-expanded', 'true'); };
 $('#tblClose').onclick = () => { drawer.classList.remove('open'); $('#tblBtn').setAttribute('aria-expanded', 'false'); };
 async function loadTables() {

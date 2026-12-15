@@ -33,6 +33,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--amber);animation:pulse 1s infinite alternate}
 .dot.on{background:var(--ok);animation:none}.dot.err{background:var(--red);animation:none}
 @keyframes pulse{to{opacity:.3}}
+.tbtn+.tbtn{margin-inline-start:0}.tbtn.rst.arm{border-color:#c62828;color:#c62828;font-weight:600}
 .tbtn{margin-inline-start:auto;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 14px;min-height:40px;font-size:15px}
 .topics{display:flex;gap:6px;overflow-x:auto;padding:10px max(3vw,14px);border-bottom:1px solid var(--line);background:var(--panel);scrollbar-width:thin}
 .tp{flex:none;display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);background:var(--bg);padding:7px 12px 7px 8px;border-radius:999px;font-size:14px;white-space:nowrap;min-height:40px}
@@ -49,6 +50,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <h1>Oracle SQL <span>Practice Lab</span></h1>
   <div class="eng"><i class="dot" id="dot"></i><span id="eng">Loading the SQL engine…</span></div>
   <button class="tbtn" id="tblBtn" aria-expanded="false">All tables</button>
+  <button class="tbtn rst" id="resetAll" title="Clears ticks, saved code and attempts for every question">Reset progress</button>
 </header>
 <nav class="topics" id="rail" aria-label="Topics"></nav>
 <main id="main"></main>
